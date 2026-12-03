@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>THE SPIDER – Interactive 3D Anatomy Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Manrope:wght@400;600&family=Sora:wght@300;700&family=Vazirmatn:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05060d;--ink:#e8eefc;--dim:#8b93b0;--cy:#3ef0ff;--pu:#9b5cff;--glass:rgba(10,12,26,.58);--line:rgba(110,220,255,.16);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 42%,#13132b 0%,#080915 55%,#03030a 100%);color:var(--ink);font-family:"Manrope",system-ui,sans-serif;overflow:hidden;position:relative}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header{position:absolute;left:24px;top:calc(env(safe-area-inset-top,0px) + 20px);pointer-events:none}
+h1{font:400 clamp(22px,3.4vw,40px)/1 "Michroma",sans-serif;margin:0;letter-spacing:.08em;text-shadow:0 0 28px rgba(62,240,255,.35)}
+header p{margin:8px 0 0;color:var(--dim);font-size:14px}
+header p.dev{margin:14px 0 0;display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border:1px solid rgba(155,92,255,.35);border-radius:999px;background:rgba(155,92,255,.08);font:300 12px "Sora",sans-serif;letter-spacing:.04em;color:var(--dim);box-shadow:0 0 18px rgba(155,92,255,.18)}
+header p.dev i{width:6px;height:6px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+header p.dev b{font-weight:700;background:linear-gradient(90deg,#3ef0ff,#9b5cff 60%,#ff6ad5);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#status{position:absolute;right:24px;top:calc(env(safe-area-inset-top,0px) + 20px);padding:10px 14px;font-size:12.5px;color:var(--dim);line-height:1.6;text-align:right}
+#status b{color:var(--cy);font-weight:600}
+#dbg{display:none;margin-top:6px;border-top:1px solid var(--line);padding-top:6px;font-variant-numeric:tabular-nums}
+#explorer{position:absolute;right:24px;top:110px;width:230px;padding:14px}
+#explorer h2,#info h3{margin:0 0 10px;font:600 14px "Manrope",sans-serif}
+#list{display:grid;gap:6px}
+#list button{all:unset;cursor:pointer;padding:8px 10px;border-radius:9px;font-size:13.5px;border:1px solid transparent;color:var(--ink);transition:background .2s,border-color .2s}
+#list button:hover{background:rgba(62,240,255,.07)}
+#list button[aria-pressed=true]{background:rgba(155,92,255,.18);border-color:rgba(155,92,255,.6);box-shadow:0 0 14px rgba(155,92,255,.25)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+#info{position:absolute;left:24px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);width:min(360px,calc(100% - 48px));padding:16px 18px;transition:opacity .3s,transform .3s}
+#info.empty{opacity:.7}
+#info .en{font:400 18px "Michroma",sans-serif;color:var(--cy);margin:0 0 10px}
+#info p{margin:0 0 8px;font:400 14px/1.8 "Vazirmatn",system-ui,sans-serif;direction:rtl;text-align:right}
+#info p span{color:var(--pu);font-weight:600}
+#info .hint{direction:ltr;text-align:left;color:var(--dim);font-family:"Manrope",sans-serif}
+#bar{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;max-width:760px}
+.btn{all:unset;cursor:pointer;padding:8px 14px;border-radius:9px;border:1px solid var(--line);font-size:13px;transition:border-color .2s,background .2s}
+.btn:hover{border-color:var(--cy);background:rgba(62,240,255,.08)}
+.btn[aria-pressed=true]{border-color:var(--pu)}
+#zoomw{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim)}
+input[type=range]{accent-color:var(--cy);width:120px}
+#guide{color:var(--dim);font-size:12px;margin-left:auto}
+#loader,#nogl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--bg);z-index:5;transition:opacity .7s;text-align:center;padding:24px}
+#loader.done{opacity:0;pointer-events:none}
+.ring{width:46px;height:46px;border-radius:50%;border:2px solid rgba(155,92,255,.2);border-top-color:var(--cy);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#nogl{display:none;z-index:6;color:var(--ink)}
+@media (max-width:820px){
+#explorer{top:auto;right:12px;left:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);padding:8px}
+#explorer h2{display:none}
+#list{display:flex;overflow-x:auto;gap:6px}
+#list button{white-space:nowrap;border-color:var(--line)}
+#info{left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 176px);width:calc(100% - 24px)}
+header{left:14px}#status{right:12px;top:calc(env(safe-area-inset-top,0px) + 118px);text-align:left;left:14px;right:auto}
+#bar{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+#guide{display:none}
+}
+@media (prefers-reduced-motion:reduce){.ring{animation-duration:3s}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Interactive 3D spider. Drag to rotate, scroll or pinch to zoom."></canvas>
+<header><h1>THE SPIDER</h1><p>Interactive 3D Anatomy Explorer</p><p class="dev"><i></i><span>Developed by</span> <b>AliReza</b></p></header>
+<div id="status" class="glass" role="status">Model: <b id="st">Loading</b><div id="dbg"></div></div>
+<aside id="explorer" class="glass"><h2>Anatomy Explorer</h2><div id="list" role="group" aria-label="Anatomy parts"></div></aside>
+<section id="info" class="glass empty" aria-live="polite" hidden></section>
+<div id="bar" class="glass">
+<button class="btn" id="reset">Reset View</button>
+<button class="btn" id="anim" aria-pressed="true">Animation On</button>
+<button class="btn" id="dbgb" aria-pressed="false">Debug</button>
+<button class="btn" id="walk" aria-pressed="false">Walk</button><button class="btn" id="threat" aria-pressed="false">Threat</button><button class="btn" id="lang">FA</button>
+<label id="zoomw">Zoom <input type="range" id="zoom" min="2.5" max="18" step=".1" value="8.8" aria-label="Camera distance"></label>
+<span id="guide">Drag to orbit · Scroll or pinch to zoom · Right-drag to pan</span>
+</div>
+<div id="loader"><div class="ring"></div><div id="lt">Building anatomy…</div></div>
+<div id="nogl"><h2>WebGL is not available</h2><p>Enable hardware acceleration or try a current version of Chrome, Firefox, Safari or Edge.</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const INFO={
+eyes:{n:"Eyes",d:"عنکبوت‌ها معمولاً هشت چشم ساده (Ocelli) در سه ردیف دارند. چشم‌های میانی جلویی تصویر اصلی را می‌سازند.",f:"تشخیص حرکت، نور و شکل؛ در عنکبوت‌های شکارچی دید دقیق برای تعقیب طعمه."},
+chelicerae:{n:"Chelicerae",d:"زائده‌های دهانی دوبخشی؛ هر کدام یک بند قاعده‌ای و یک نیش متحرک دارد که به غده سم متصل است.",f:"گاز گرفتن، تزریق سم و نگه‌داشتن طعمه."},
+pedipalps:{n:"Pedipalps",d:"یک جفت زائده کوچک جلوی دهان که شبیه پا هستند. در نرِ بالغ نوک آنها برای انتقال اسپرم تغییر شکل می‌دهد.",f:"حس لامسه و بویایی، دستکاری غذا و در نرها جفت‌گیری."},
+cephalothorax:{n:"Cephalothorax",d:"بخش جلویی بدن که سر و قفسه سینه در آن یکی شده‌اند و با یک کارپاس سخت پوشیده می‌شود.",f:"محل چشم‌ها، مغز، معده مکنده و اتصال هر هشت پا."},
+abdomen:{n:"Abdomen",d:"بخش نرم و نرمی‌پذیر عقب بدن که از طریق یک ساقه باریک (Pedicel) به بخش جلویی وصل است.",f:"هضم، تولید مثل، ریه‌های کتابی و نخ‌ریس‌ها برای تولید ابریشم."},
+legs:{n:"Legs",d:"هشت پا که هر کدام هفت بند دارند: Coxa، Trochanter، Femur، Patella، Tibia، Metatarsus و Tarsus.",f:"حرکت، حس لرزش و بو، و در بسیاری گونه‌ها کمک به شکار و تنیدن تار."},
+joints:{n:"Joints",d:"عنکبوت‌ها عضله‌ی بازکننده ندارند؛ مفاصل با فشار هیدرولیک همولنف باز می‌شوند و عضلات آنها را خم می‌کنند.",f:"خم و باز شدن پا و پرش ناگهانی در گونه‌های پرنده."},
+hair:{n:"Spider Hair",d:"موهای ریز (Setae) انواع مختلف دارند: مکانیکی، شیمیایی و چسبنده. موهای ریزتر روی تارسوس چسبندگی ایجاد می‌کنند.",f:"حس لمس و جریان هوا، چسبیدن به سطوح صاف و حفاظت."}
+};
+const EN={eyes:["Spiders usually have eight simple eyes (ocelli) in rows. The anterior median pair forms the main image.","Detects motion, light and shape; predatory species use it to track prey."],chelicerae:["Two-segment mouthparts: a basal segment and a movable fang linked to the venom gland.","Biting, injecting venom and holding prey."],pedipalps:["A pair of short leg-like appendages beside the mouth; in adult males the tip is modified for sperm transfer.","Touch and smell, handling food and, in males, mating."],cephalothorax:["The fused head and thorax covered by a rigid carapace.","Houses the eyes, brain, sucking stomach and the attachment of all eight legs."],abdomen:["The soft, flexible rear body, joined to the front by a slender pedicel.","Digestion, reproduction, book lungs and the spinnerets that make silk."],legs:["Eight legs with seven segments each: coxa, trochanter, femur, patella, tibia, metatarsus and tarsus.","Locomotion, sensing vibration and smell, and helping capture prey."],joints:["Many spider joints lack extensor muscles; hemolymph pressure extends them while muscles flex them.","Bending and extending the legs, and sudden jumps in some species."],hair:["Setae come in mechanical, chemical and adhesive types; fine scopula hairs on the tarsi grip surfaces.","Sensing touch and air flow, clinging to smooth surfaces and protection."]};
+const KEYS=Object.keys(INFO);
+let renderer;
+try{
+ if(typeof THREE==="undefined"||!THREE.OrbitControls)throw 0;
+ renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true,alpha:true,powerPreference:"high-performance"});
+}catch(e){$("loader").style.display="none";$("nogl").style.display="flex";throw new Error("WebGL unavailable");}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.75;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,.1,100);
+const HOME={p:new THREE.Vector3(7,4,9),t:new THREE.Vector3(0,1.4,0)};
+camera.position.copy(HOME.p);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+Object.assign(controls,{enableDamping:true,dampingFactor:.07,minDistance:2.5,maxDistance:18,rotateSpeed:.7,zoomSpeed:.8,enablePan:true,screenSpacePanning:true});
+controls.target.copy(HOME.t);
+{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d"),r=g.createRadialGradient(128,108,10,128,128,190);r.addColorStop(0,"#13132b");r.addColorStop(.55,"#080915");r.addColorStop(1,"#03030a");g.fillStyle=r;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;scene.background=t;scene.fog=new THREE.FogExp2(0x070815,.02)}
+let composer=null;
+try{composer=new THREE.EffectComposer(renderer);composer.addPass(new THREE.RenderPass(scene,camera));composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.4,.92));
+composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:"varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform sampler2D tDiffuse;varying vec2 v;void main(){vec4 c=texture2D(tDiffuse,v);c.rgb*=smoothstep(.95,.35,distance(v,vec2(.5)));gl_FragColor=c;}"}));
+composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader))}catch(e){composer=null}
+
+// ---------- lights ----------
+scene.add(new THREE.AmbientLight(0x2a2f55,.45));
+const key=new THREE.DirectionalLight(0xfff0e0,1.0);key.position.set(4,9,5);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:25});key.shadow.radius=5;key.shadow.bias=-.0006;scene.add(key);
+const cyL=new THREE.PointLight(0x3ef0ff,.7,22,1.5);cyL.position.set(-6,3,3);scene.add(cyL);
+const puL=new THREE.PointLight(0x9b5cff,.9,24,1.5);puL.position.set(5,2.5,-6);scene.add(puL);
+const rim=new THREE.PointLight(0x7aa8ff,.8,18,1.5);rim.position.set(0,6,-6);scene.add(rim);
+
+// ---------- helpers ----------
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+function noiseTex(){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");const d=g.createImageData(128,128);
+ for(let i=0;i<d.data.length;i+=4){const v=90+rnd()*130|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}
+ g.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t}
+const bump=noiseTex();
+const mats={};
+function mat(part,o){const m=new THREE.MeshStandardMaterial(Object.assign({roughness:.55,metalness:.12,bumpMap:bump,bumpScale:.1,emissive:0x000000,emissiveIntensity:0},o));
+ m.userData.base=m.emissiveIntensity;mats[part]=m;return m}
+mat("legs",{vertexColors:true,roughness:.58,metalness:.1});mat("joints",{color:0x0b1c6e,roughness:.35,metalness:.25});mat("cephalothorax",{vertexColors:true,roughness:.5});
+mat("abdomen",{vertexColors:true,roughness:.62,metalness:.08});mat("chelicerae",{color:0x0c1a5a,roughness:.28,metalness:.35});
+mat("pedipalps",{vertexColors:true});
+mat("eyes",{color:0x0a0a14,roughness:.05,metalness:.6,emissive:0x6a3cff,emissiveIntensity:.45,bumpMap:null});
+mat("hair",{color:0x4a62b0,roughness:.85,metalness:0,bumpMap:null,emissive:0x000000});
+const spider=new THREE.Group();spider.position.y=2.1;scene.add(spider);
+function tag(o,part){o.userData.part=part;return o}
+function colorize(geo,fn){const p=geo.attributes.position,c=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){const col=fn(p.getX(i),p.getY(i),p.getZ(i));c.set([col[0],col[1],col[2]],i*3)}
+ geo.setAttribute("color",new THREE.BufferAttribute(c,3))}
+const hairGeo=new THREE.ConeGeometry(.009,.2,3).translate(0,.1,0);
+const UP=new THREE.Vector3(0,1,0),dm=new THREE.Object3D();
+function hairMesh(count){const m=new THREE.InstancedMesh(hairGeo,mats.hair,count);tag(m,"hair");m.frustumCulled=false;return m}
+function setHair(m,i,pos,dir,s){dm.position.copy(pos);dm.quaternion.setFromUnitVectors(UP,dir.normalize());dm.scale.setScalar(s);dm.updateMatrix();m.setMatrixAt(i,dm.matrix)}
+function ellipsoid(sx,sy,sz,part,colorFn,wob){
+ const g=new THREE.SphereGeometry(1,72,52),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const n=1+wob*(Math.sin(x*9+z*5)*Math.cos(y*8-z*6)+.5*Math.sin(z*17+x*11));
+  p.setXYZ(i,x*sx*n,y*sy*n,z*sz*n)}
+ g.computeVertexNormals();colorize(g,colorFn);
+ const m=new THREE.Mesh(g,mats[part]);tag(m,part);m.castShadow=m.receiveShadow=true;return m}
+function bodyHair(mesh,count,len,back){
+ const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,hm=hairMesh(count),v=new THREE.Vector3(),d=new THREE.Vector3();
+ for(let i=0;i<count;i++){const k=(rnd()*p.count)|0;v.fromBufferAttribute(p,k);d.fromBufferAttribute(n,k);d.z-=back;
+  if(v.z>mesh.userData.maxZ*.97&&mesh.userData.skipFront)continue;
+  setHair(hm,i,v,d,len*(.6+rnd()*.7))}
+ mesh.add(hm)}
+
+// ---------- body ----------
+const ceph=ellipsoid(1.05,.6,1.15,"cephalothorax",(x,y,z)=>{const w=y>.1?Math.exp(-(x*x)/.03-Math.pow((z+.1)/.55,4)):0,sh=.5+.5*Math.sin(z*6+Math.abs(x)*5),m=(a,b)=>a*(1-w)+b*w;return[m(.01+.02*sh,.55),m(.04+.05*sh,.52),m(.22+.28*sh,.42)]},.018);
+ceph.position.set(0,0,.9);ceph.scale.set(1,1,1);ceph.userData.maxZ=1.1;ceph.userData.skipFront=true;spider.add(ceph);bodyHair(ceph,1500,.7,.3);
+const pedicel=tag(new THREE.Mesh(new THREE.CylinderGeometry(.22,.26,.5,20).rotateX(Math.PI/2),mats.cephalothorax),"cephalothorax");pedicel.position.set(0,-.05,-.1);spider.add(pedicel);
+pedicel.geometry=pedicel.geometry.clone();colorize(pedicel.geometry,()=>[.01,.03,.2]);
+const abdG=new THREE.Group();abdG.position.set(0,.05,-.2);spider.add(abdG);
+const abd=ellipsoid(1.35,1.15,1.6,"abdomen",(x,y,z)=>{const ax=Math.abs(x),bs=.5+.5*Math.sin(z*9+ax*8),ed=.07+.11*Math.max(0,Math.sin(z*9+ax*9)),w=y>.05?Math.min(1,Math.max(0,(ed+.04-ax)/.05)):0;
+ const m=(a,b)=>a*(1-w)+b*w;return[m(.01+.02*bs,.55),m(.03+.05*bs,.52),m(.17+.38*bs,.42)]},.025);
+abd.position.set(0,0,-1.6);abd.userData.maxZ=0;abdG.add(abd);abdG.position.set(0,0,0);abdG.userData.pivot=true;bodyHair(abd,3500,.9,.3);
+const spin=tag(new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),mats.joints),"abdomen");spin.position.set(0,-.2,-3.2);abdG.add(spin);
+
+// eyes (8): [x,y,radius]
+[[.1,.3,.065],[.2,.27,.055],[.16,.42,.05],[.27,.38,.045]].forEach(([x,y,r])=>{
+ [1,-1].forEach(s=>{const zc=.9+1.15*Math.sqrt(Math.max(0,1-(x/1.05)**2-(y/.6)**2));
+  const e=tag(new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mats.eyes),"eyes");e.position.set(s*x,y,zc-r*.15);e.castShadow=true;spider.add(e);
+  const sp=new THREE.Mesh(new THREE.SphereGeometry(r*.28,10,8),new THREE.MeshBasicMaterial({color:0xcfe8ff}));sp.position.set(r*.3,r*.35,r*.75);e.add(sp);sp.userData.part="eyes"});});
+
+const chel=[];
+// chelicerae + fangs + pedipalps
+[1,-1].forEach(s=>{
+ const g=new THREE.Group();g.position.set(s*.28,-.1,2.0);g.rotation.set(.35,s*-.12,0);spider.add(g);chel.push([g,s]);
+ const b=tag(new THREE.Mesh(new THREE.CylinderGeometry(.2,.15,.55,20).translate(0,-.275,0),mats.chelicerae),"chelicerae");b.castShadow=true;g.add(b);
+ const f=tag(new THREE.Mesh(new THREE.ConeGeometry(.06,.5,12).translate(0,-.25,0),mats.chelicerae),"chelicerae");f.position.set(s*-.03,-.55,.05);f.rotation.set(-.7,0,s*.15);g.add(f);
+ const h=hairMesh(14);for(let i=0;i<14;i++)setHair(h,i,new THREE.Vector3(Math.cos(i)*.12,-.05-rnd()*.35,Math.sin(i)*.12),new THREE.Vector3(Math.cos(i),-.2,Math.sin(i)+.6),.7+rnd()*.5);g.add(h);
+});
+
+// ---------- limbs ----------
+const limbs=[];
+function tube(len,r0,r1){return new THREE.CylinderGeometry(r1,r0,len,16,3).rotateZ(-Math.PI/2).translate(len/2,0,0)}
+function limb(segs,hip,yaw,part,scale,phase,tint){
+ const root=new THREE.Group();root.position.copy(hip);root.rotation.y=yaw;spider.add(root);
+ const cox=tag(new THREE.Mesh(new THREE.SphereGeometry(segs[0].r0*1.35,16,12),mats.joints),"joints");root.add(cox);
+ let parent=root;const chain=[];
+ segs.forEach((s,i)=>{const L=s.len*scale,g=new THREE.Group();g.rotation.z=s.bend;parent.add(g);
+  const geo=tube(L,s.r0,s.r1);
+  colorize(geo,(x)=>{const t=x/L,band=(t<.1||t>.9)?.55:1,st=.5+.5*Math.sin(t*9+i*2);const pale=(t<.09||t>.93)&&i>0&&i<4;return pale?[.5,.55,.8]:[.005,.03+.04*st,.2+.3*st]});
+  const m=tag(new THREE.Mesh(geo,mats[part]),part);m.castShadow=true;g.add(m);
+  const nh=part==="legs"?90:30,hm=hairMesh(nh);
+  for(let k=0;k<nh;k++){const t=rnd(),a=rnd()*6.283,r=s.r0+(s.r1-s.r0)*t;
+   setHair(hm,k,new THREE.Vector3(t*L,Math.cos(a)*r,Math.sin(a)*r),new THREE.Vector3(.7,Math.cos(a),Math.sin(a)),.7+rnd()*.8)}
+  g.add(hm);
+  const j=tag(new THREE.Mesh(new THREE.SphereGeometry(s.r1*(i<segs.length-1?1.28:.8),14,10),mats.joints),"joints");j.position.x=L;g.add(j);
+  const nx=new THREE.Group();nx.position.x=L;g.add(nx);chain.push({g,rest:s.bend,i});parent=nx});
+ limbs.push({root,chain,yaw,phase});}
+const LEG=[{len:1.25,r0:.2,r1:.19,bend:.55},{len:.42,r0:.19,r1:.18,bend:-.8},{len:1.2,r0:.18,r1:.15,bend:-.75},{len:1.0,r0:.15,r1:.11,bend:-.45},{len:.6,r0:.11,r1:.07,bend:.15}];
+const PHI=[-.8,-.3,.25,.75],HZ=[1.45,1.1,.75,.4],SC=[1.05,.9,.86,1.02];
+for(let k=0;k<4;k++)[1,-1].forEach(s=>limb(LEG,new THREE.Vector3(s*.8,-.02,HZ[k]),s>0?PHI[k]:Math.PI-PHI[k],"legs",SC[k],k*1.0+(s>0?0:Math.PI),k));
+const PED=[{len:.5,r0:.12,r1:.11,bend:.2},{len:.5,r0:.11,r1:.09,bend:-.6},{len:.45,r0:.09,r1:.07,bend:-.4}];
+[1,-1].forEach(s=>{limb(PED,new THREE.Vector3(s*.45,-.15,1.95),s>0?-Math.PI/2-.25:Math.PI+Math.PI/2+.25,"pedipalps",1,s>0?0:2,1);
+ const l=limbs[limbs.length-1],last=l.chain[l.chain.length-1].g.children[0];
+ const bulb=tag(new THREE.Mesh(new THREE.SphereGeometry(.11,14,10).translate(.45,0,0),mats.pedipalps),"pedipalps");last.parent.add(bulb);
+ colorize(bulb.geometry,()=>[.02,.07,.42])});
+
+limbs.forEach((l,i)=>{l.i=i;l.gp=i<8?(((i>>1)+(i&1))%2)*Math.PI:0});
+// ---------- floor ----------
+const floor=new THREE.Mesh(new THREE.CircleGeometry(9,64).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.35}));floor.receiveShadow=true;scene.add(floor);
+[[3.7,3.72,0x3ef0ff,.4],[5.6,5.62,0x9b5cff,.3],[8,8.01,0x3ef0ff,.1]].forEach(([a,b,c,o])=>{const r=new THREE.Mesh(new THREE.RingGeometry(a,b,128).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide}));r.position.y=.01;scene.add(r)});
+
+const dustG=new THREE.BufferGeometry(),dp=new Float32Array(900);for(let i=0;i<900;i+=3){dp[i]=(rnd()-.5)*18;dp[i+1]=rnd()*7;dp[i+2]=(rnd()-.5)*18}dustG.setAttribute("position",new THREE.BufferAttribute(dp,3));
+scene.add(new THREE.Points(dustG,new THREE.PointsMaterial({color:0x8fb4ff,size:.04,transparent:true,opacity:.5,depthWrite:false})));
+const ptr={x:0};addEventListener("pointermove",e=>{ptr.x=e.clientX/innerWidth*2-1});
+// ---------- selection & camera focus ----------
+let sel=null,tw=null,animOn=true,at=0,intro=0,mode="idle",th=0,wk=0,fx=true,fa=true;
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const DIRS={eyes:[.25,.3,1],chelicerae:[.3,-.05,1],pedipalps:[.5,.25,1],cephalothorax:[.7,.7,.7],abdomen:[-.7,.7,-1],legs:[1,.6,.9],joints:[1,.5,1],hair:[.8,.5,-1]};
+function boxFor(k){const b=new THREE.Box3(),keys=k==="hair"?["abdomen","cephalothorax"]:[k];spider.updateMatrixWorld(true);
+ spider.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&keys.includes(o.userData.part))b.expandByObject(o)});return b}
+function tween(toT,toP){tw={t0:performance.now(),dur:reduce?1:1100,fT:controls.target.clone(),tT:toT,fP:camera.position.clone(),tP:toP}}
+function select(k){sel=k;
+ document.querySelectorAll("#list button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===k)));
+ const i=$("info");i.classList.toggle("empty",!k);i.hidden=!k;
+ if(!k){i.innerHTML="";return}
+ const d=INFO[k];i.innerHTML='<h3 class="en">'+d.n+'</h3>'+(fa?'<p><span>توضیح:</span> '+d.d+'</p><p><span>عملکرد:</span> '+d.f+'</p>':'<p style="direction:ltr;text-align:left;font-family:Manrope,sans-serif"><span>About:</span> '+EN[k][0]+'</p><p style="direction:ltr;text-align:left;font-family:Manrope,sans-serif"><span>Function:</span> '+EN[k][1]+'</p>')+'<button class="btn" id="full" style="margin-top:6px">Full view</button>';
+ $("full").onclick=()=>{select(null);goHome()};
+ const b=boxFor(k),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3()).length();
+ const dist=Math.min(14,Math.max(2.7,sz*(k==="eyes"||k==="chelicerae"?2.3:1.15)));
+ tween(c,c.clone().add(new THREE.Vector3(...DIRS[k]).normalize().multiplyScalar(dist)))}
+function goHome(){tween(HOME.t.clone(),HOME.p.clone())}
+KEYS.forEach(k=>{const b=document.createElement("button");b.textContent=INFO[k].n;b.dataset.k=k;b.setAttribute("aria-pressed","false");b.onclick=()=>select(sel===k?null:k);$("list").appendChild(b)});
+$("reset").onclick=()=>{select(null);goHome()};
+$("anim").onclick=e=>{animOn=!animOn;e.target.setAttribute("aria-pressed",String(animOn));e.target.textContent="Animation "+(animOn?"On":"Off");$("st").textContent=animOn?"Alive":"Paused"};
+$("dbgb").onclick=e=>{const on=$("dbg").style.display!=="block";$("dbg").style.display=on?"block":"none";e.target.setAttribute("aria-pressed",String(on))};
+addEventListener("keydown",e=>{if(e.key==="d"&&e.target.tagName!=="INPUT")$("dbgb").click()});
+$("zoom").addEventListener("input",e=>{const d=20.5-e.target.value,v=camera.position.clone().sub(controls.target).normalize();camera.position.copy(controls.target).addScaledVector(v,d)});
+controls.addEventListener("change",()=>{$("zoom").value=20.5-camera.position.distanceTo(controls.target)});
+controls.addEventListener("start",()=>{tw=null});
+["walk","threat"].forEach(m=>$(m).onclick=()=>{mode=mode===m?"idle":m;["walk","threat"].forEach(x=>$(x).setAttribute("aria-pressed",String(mode===x)))});
+$("lang").onclick=e=>{fa=!fa;e.target.textContent=fa?"FA":"EN";if(sel)select(sel)};
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener("pointerup",e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ const r=renderer.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(mv,camera);const h=ray.intersectObject(spider,true).find(x=>x.object.userData.part);if(h)select(h.object.userData.part)});
+
+// ---------- loop ----------
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);if(composer)composer.setSize(w,h);camera.aspect=w/h;
+ camera.fov=w<h?52:38;camera.updateProjectionMatrix()}
+addEventListener("resize",resize);resize();
+let last=performance.now(),fc=0,ft=last;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;return}
+ const dt=Math.min(.05,(now-last)/1000);last=now;if(animOn)at+=dt;
+ if(tw){const p=Math.min(1,(now-tw.t0)/tw.dur),e=ease(p);controls.target.lerpVectors(tw.fT,tw.tT,e);camera.position.lerpVectors(tw.fP,tw.tP,e);if(p>=1)tw=null}
+ const amp=reduce?.4:1;th+=((mode==="threat"?1:0)-th)*Math.min(1,dt*3);wk+=((mode==="walk"?1:0)-wk)*Math.min(1,dt*3);chel.forEach(([g,s])=>{g.rotation.x=.35-th*.45;g.rotation.z=s*th*.5});
+ for(let i=1;i<900;i+=3){dp[i]+=dt*.12;if(dp[i]>7)dp[i]=0}dustG.attributes.position.needsUpdate=true;
+ spider.rotation.y+=((sel||mode!=="idle"?0:ptr.x*.2)-spider.rotation.y)*Math.min(1,dt*2);
+ limbs.forEach(l=>{const t=at*.7+l.phase;const wp=at*3.2+(l.gp||0);l.root.rotation.y=l.yaw+Math.sin(t)*.035*amp+(l.i<8?wk*Math.sin(wp)*.22:0);const lf=Math.max(0,Math.cos(wp));
+  l.chain.forEach(c=>{const w=Math.sin(t*1.3+c.i*.9+l.phase)*(c.i===0?.05:.035)*amp;c.g.rotation.z=c.rest+w+(l.i<8?wk*lf*[.4,.2,.25,.15,0][c.i]:0)+(l.i<2?th*[.9,-.5,-.5,0,0][c.i]:0)})});
+ const br=Math.sin(at*1.6);abdG.scale.set(1+.012*br,1+.02*br,1+.008*br);abdG.rotation.x=Math.sin(at*.5)*.025*amp;abdG.rotation.y=Math.sin(at*.35)*.03*amp;
+ spider.position.y=2.1+Math.sin(at*1.6)*.012*amp;spider.rotation.z=Math.sin(at*.4)*.006*amp;spider.rotation.x=-th*.2;
+ const pulse=.45+.25*Math.sin(now*.005);
+ for(const k in mats){const m=mats[k],on=k===sel||(sel==="hair"&&k==="hair");
+  if(k==="joints"||k==="legs"||k==="pedipalps"||k==="abdomen"||k==="cephalothorax"||k==="chelicerae"||k==="hair"||k==="eyes"){
+   if(on){m.emissive.set(k==="eyes"?0x3ef0ff:0x3ef0ff);m.emissiveIntensity=pulse*(k==="eyes"?2:1)}
+   else{m.emissive.set(k==="eyes"?0x6a3cff:0x000000);m.emissiveIntensity=k==="eyes"?.45:0}}}
+ if(intro<1){intro=Math.min(1,intro+dt/2.5);renderer.toneMappingExposure=.75*intro}
+ controls.update();if(fx&&composer)composer.render();else renderer.render(scene,camera);
+ fc++;if(now-ft>500){const fps=Math.round(fc*1000/(now-ft));fc=0;ft=now;
+  if($("dbg").style.display==="block")$("dbg").innerHTML="FPS <b>"+fps+"</b> · Draw calls "+renderer.info.render.calls+"<br>Triangles "+renderer.info.render.triangles.toLocaleString()+" · DPR "+renderer.getPixelRatio().toFixed(1)}}
+requestAnimationFrame(frame);
+camera.position.set(-10,1.5,13);tween(HOME.t.clone(),HOME.p.clone());tw.dur=reduce?1:3500;$("st").textContent="Alive";$("loader").classList.add("done");
+setTimeout(()=>{$("loader").style.display="none"},800);
+addEventListener("pagehide",()=>{scene.traverse(o=>{if(o.geometry)o.geometry.dispose()});Object.values(mats).forEach(m=>m.dispose());renderer.dispose()});
+</script>
+</body>
+</html>
